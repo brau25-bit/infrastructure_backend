@@ -1,0 +1,59 @@
+services:
+  worker:
+    image:  brauliio/worker-api:latest
+    restart: unless-stopped
+    networks:
+      - backend
+    environment:
+      - DATABASE_URL=${DATABASE_URL}
+      - SERIES_PATH=${SERIES_PATH}
+      - SERIES_QUEUE=${SERIES_QUEUE}
+      - CHAPTER_QUEUE=${CHAPTER_QUEUE}
+      - RABBITMQ_URL=${RABBITMQ_URL}
+    volumes:
+      - ./series:/app/manga
+    command: ["pnpm", "run", "worker"]
+
+  api-library:
+    image:  brauliio/worker-api:latest
+    restart: unless-stopped
+    environment:
+      - PORT=${PORT}
+      - DATABASE_URL=${DATABASE_URL}
+      - SERIES_PATH=${SERIES_PATH}
+    volumes:
+      - ./series:/app/manga
+    networks:
+      - backend
+    ports:
+      - :8001
+    command: ["pnpm", "run", "api"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+  
+  scraping:
+    image: brauliio/scraping-api:latest
+    restart: unless-stopped
+    environment:
+      - MANHWA18_BASE_URL=${MANHWA18_BASE_URL}
+      - TOONILY_BASE_URL=${TOONILY_BASE_URL}
+      - MANGABUDDY_BASE_URL=${MANGABUDDY_BASE_URL}
+      - RABBITMQ_URL=${RABBITMQ_URL}
+    ports:
+      - :8000
+    networks:
+      - backend
+      - internet
+
+networks:
+  backend:
+    external: true
+    name: backend
+
+  internet:
+    driver: bridge
+    name: internet
