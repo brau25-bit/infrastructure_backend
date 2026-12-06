@@ -4,6 +4,7 @@ services:
     restart: unless-stopped
     networks:
       - backend
+      - internet  # descarga las imágenes desde el sitio de origen
     environment:
       - DATABASE_URL=${DATABASE_URL}
       - SERIES_PATH=${SERIES_PATH}
@@ -11,18 +12,18 @@ services:
       - CHAPTER_QUEUE=${CHAPTER_QUEUE}
       - RABBITMQ_URL=${RABBITMQ_URL}
     volumes:
-      - ./series:/app/manga
+      - ./series:/app/manga:z
     command: ["pnpm", "run", "worker"]
 
   api-library:
     image:  brauliio/worker-api:latest
     restart: unless-stopped
     environment:
-      - PORT=${PORT}
+      - PORT=8001
       - DATABASE_URL=${DATABASE_URL}
       - SERIES_PATH=${SERIES_PATH}
     volumes:
-      - ./series:/app/manga
+      - ./series:/app/manga:z
     networks:
       - backend
     ports:
@@ -45,6 +46,23 @@ services:
       - RABBITMQ_URL=${RABBITMQ_URL}
     ports:
       - :8000
+    networks:
+      - backend
+      - internet
+  
+  gateway:
+    image: brauliio/gateway:latest
+    restart: unless-stopped
+    environment:
+      - PORT=8002
+      # Nombres de servicio en la red backend (localhost sería el propio contenedor)
+      - SCRAPING_SERVER=http://scraping:8000
+      - MANGA_SERVER=http://api-library:8001
+      # Límites temporales para desarrollo (valores por defecto: 50 y 1)
+      - API_RATE_LIMIT=1000
+      - SCRAPING_RATE_LIMIT_MULTIPLIER=3
+    ports:
+      - 8002:8002
     networks:
       - backend
       - internet
